@@ -15,7 +15,6 @@ const clip = byId('clip');
 const options = byId('options');
 const optionsButton = byId('toggle-options');
 const trim = byId('trim-options');
-const trimButton = byId('toggle-trim');
 const lengthInput = byId('length');
 const formatInput = form.elements.namedItem('format');
 const result = byId('result');
@@ -28,6 +27,7 @@ const working = byId('working');
 const instagramFallback = byId('instagram-fallback');
 const openInstagram = byId('open-instagram');
 const convert = byId('convert');
+const convertLabel = convert.querySelector('span');
 const save = byId('save');
 const paste = byId('paste');
 const chooseVideo = byId('choose-video');
@@ -55,11 +55,6 @@ function setOptions(open) {
   optionsButton.setAttribute('aria-expanded', String(open));
 }
 
-function setTrim(open) {
-  trim.hidden = !open;
-  trimButton.setAttribute('aria-expanded', String(open));
-}
-
 function resetResult() {
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = undefined;
@@ -85,13 +80,14 @@ function resetSource() {
 function updateInput() {
   const hasSource = Boolean(localFile || post.value.trim());
   convert.hidden = !hasSource;
+  paste.hidden = hasSource;
   clear.hidden = !hasSource;
   clear.setAttribute('aria-label', localFile ? 'Remove video' : 'Clear link');
   const name = byId('file-name');
   name.textContent = localFile?.name || '';
   name.title = name.textContent;
   name.hidden = !localFile;
-  post.labels[0].textContent = localFile ? 'Video file' : 'X or Instagram link';
+  post.labels[0].textContent = localFile ? 'Video file' : 'Video link';
   post.hidden = Boolean(localFile);
 }
 
@@ -126,7 +122,7 @@ async function pasteLink() {
     if (!value) throw new Error('Clipboard has no supported post link');
     setPastedPost(value);
   } catch {
-    report('Paste an X or Instagram link or a direct Instagram MP4.');
+    report('Paste a public X or Instagram video link.');
     (localFile ? convert : post).focus();
     return;
   } finally {
@@ -176,12 +172,11 @@ function showResult(value) {
   save.href = objectUrl;
   save.download = value.name;
   const sticker = value.type === 'image/webp';
-  byId('result-name').textContent = sticker ? 'animated WebP sticker' : 'animated GIF';
+  byId('result-name').textContent = sticker ? 'Animated WebP sticker' : 'Animated GIF';
   byId('result-size').textContent = value.size >= 1_000_000
     ? `${(value.size / 1_000_000).toFixed(1)} MB`
     : `${Math.max(1, Math.round(value.size / 1000))} KB`;
   share.hidden = !navigator.share || !navigator.canShare?.({ files: [value] });
-  save.classList.toggle('primary', share.hidden);
   const help = byId('result-help');
   help.textContent = sticker
     ? 'For a native WhatsApp sticker, import the animated WebP in a compatible sticker app.'
@@ -195,7 +190,6 @@ function showResult(value) {
 optionsButton.addEventListener('click', () => setOptions(true));
 byId('close-options').addEventListener('click', () => setOptions(false));
 options.addEventListener('close', () => optionsButton.setAttribute('aria-expanded', 'false'));
-trimButton.addEventListener('click', () => setTrim(trim.hidden));
 chooseVideo.addEventListener('click', () => file.click());
 paste.addEventListener('click', pasteLink);
 document.addEventListener('keydown', event => {
@@ -254,7 +248,6 @@ workspace.addEventListener('drop', event => {
 form.addEventListener('invalid', event => {
   if (trim.contains(event.target)) {
     setOptions(true);
-    setTrim(true);
   } else if (event.target === post) {
     post.setAttribute('aria-invalid', 'true');
     report('Enter a complete link to a public X or Instagram post.', undefined, true);
@@ -293,7 +286,7 @@ async function startConversion() {
   controls.disabled = true;
   optionsButton.disabled = true;
   chooseVideo.disabled = true;
-  convert.firstElementChild.textContent = 'working';
+  convertLabel.textContent = 'Converting…';
   working.hidden = false;
   try {
     const [video, encoder] = await Promise.all([acquireVideo(input, current.signal), import('./convert.js')]);
@@ -306,7 +299,7 @@ async function startConversion() {
     if (current.signal.aborted) {
       report('Conversion canceled.');
     } else if (error?.code === 'instagram_restricted' && parsePost(input)?.platform === 'Instagram') {
-      report('Instagram requires sign-in to view this video.');
+      report('This Reel is age-restricted. If you have a copy, choose Open file.', undefined, true);
       openInstagram.href = input;
       instagramFallback.hidden = false;
     } else {
@@ -321,7 +314,7 @@ async function startConversion() {
     controls.disabled = false;
     optionsButton.disabled = false;
     chooseVideo.disabled = false;
-    convert.firstElementChild.textContent = 'convert';
+    convertLabel.textContent = 'Convert';
     job = undefined;
     if (canceled) convert.focus();
   }
