@@ -1,4 +1,5 @@
 import { parsePost } from '../src/post.js';
+import { resolveInstagram } from './instagram.js';
 
 function mp4Variant(media) {
   if (!['video', 'animated_gif'].includes(media?.type)) return null;
@@ -26,7 +27,8 @@ export async function handleRequest(request, env, fetchUpstream = fetch) {
   if (request.method !== 'GET') return respond({ error: 'Use GET for this endpoint.' }, 405);
   if (origin && origin !== env.ALLOWED_ORIGIN) return respond({ error: 'Origin not allowed.' }, 403);
   const post = parsePost(url.searchParams.get('url'));
-  if (!post) return respond({ error: 'Paste a link to an individual public X post.' }, 400);
+  if (!post) return respond({ error: 'Paste a link to a public X or Instagram post.' }, 400);
+  if (post.platform === 'Instagram') return resolveInstagram(post, fetchUpstream, respond);
 
   const upstream = new URL('https://cdn.syndication.twimg.com/tweet-result');
   upstream.searchParams.set('id', post.id);

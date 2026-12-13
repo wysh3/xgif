@@ -81,3 +81,56 @@ test('explains when an X post is unavailable through public embeds', async () =>
   assert.equal(result.status, 404);
   assert.match((await result.json()).error, /public embeds/);
 });
+
+test('pastes and resolves an Instagram Reel without forwarding tracking parameters', async () => {
+  const reel = 'https://www.instagram.com/reel/DeRF586OsdH/?utm_source=ig_web_copy_link&fqnt=NTc4MTIwNjQ2YQ==';
+  const video = 'https://scontent.cdninstagram.com/v/clip.mp4?signature=example';
+  assert.equal(pastedPost(`Watch [this Reel](${reel})`), reel);
+  let calls = 0;
+  const result = await handleRequest(request(reel, { Origin: origin }), env, async (upstream, options) => {
+    assert.equal(upstream.origin, 'https://www.instagram.com');
+    assert.equal(options.redirect, 'manual');
+    if (++calls === 1) {
+      assert.equal(upstream.href, 'https://www.instagram.com/reel/DeRF586OsdH/');
+      return new Response('<script type="application/json">["LSD",[],{"token":"example"}]</script>');
+    }
+    assert.equal(upstream.pathname, '/api/graphql');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.body.get('lsd'), 'example');
+    assert.deepEqual(JSON.parse(options.body.get('variables')), { media_id: '4004007516353251143' });
+    return Response.json({ data: { xig_polaris_media: {
+      code: 'DeRF586OsdH',
+      if_not_gated_logged_out: { video_versions: [
+        { url: 'https://cdninstagram.com.example/clip.mp4' },
+        { url: video },
+      ] },
+    } } });
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get('Access-Control-Allow-Origin'), origin);
+  assert.deepEqual(await result.json(), { id: 'DeRF586OsdH', videos: [{ index: 1, url: video }] });
+});
+
+test('keeps Instagram carousel video positions and skips photos', async () => {
+  const url = 'https://instagram.com/p/Example_1/';
+  const video = 'https://scontent.cdninstagram.com/video.mp4';
+  const result = await handleRequest(request(url), env, async upstream => {
+    if (upstream.pathname !== '/api/graphql') return new Response('["LSD",[],{"token":"example"}]');
+    return Response.json({ data: { xig_polaris_media: {
+      code: 'Example_1',
+      if_not_gated_logged_out: { carousel_media: [{ media_type: 1 }, { video_versions: [{ url: video }] }] },
+    } } });
+  });
+  assert.deepEqual((await result.json()).videos, [{ index: 2, url: video }]);
+});
+
+test('rejects Instagram profiles and reports unavailable public Reels', async () => {
+  const profile = await handleRequest(request('https://www.instagram.com/example/'), env,
+    () => assert.fail('unexpected upstream request'));
+  assert.equal(profile.status, 400);
+  const unavailable = await handleRequest(request('https://www.instagram.com/reel/Example/'), env,
+    async () => Response.redirect('https://www.instagram.com/accounts/login/'));
+  assert.equal(unavailable.status, 404);
+  assert.match((await unavailable.json()).error, /public video/);
+});

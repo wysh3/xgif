@@ -1,7 +1,7 @@
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import './style.css';
-import { pastedPost } from './post.js';
+import { parsePost, pastedPost } from './post.js';
 import { fetchVideo, resolveVideo, videoLimit } from './source.js';
 import { stickerMaxSeconds } from './sticker.js';
 
@@ -87,7 +87,7 @@ function updateInput() {
   name.textContent = localFile?.name || '';
   name.title = name.textContent;
   name.hidden = !localFile;
-  post.labels[0].textContent = localFile ? 'Video file' : 'X post link';
+  post.labels[0].textContent = localFile ? 'Video file' : 'X or Instagram link';
   post.hidden = Boolean(localFile);
 }
 
@@ -119,10 +119,10 @@ async function pasteLink() {
   chooseVideo.disabled = true;
   try {
     const value = pastedPost(await navigator.clipboard.readText());
-    if (!value) throw new Error('Clipboard has no X post link');
+    if (!value) throw new Error('Clipboard has no supported post link');
     setPastedPost(value);
   } catch {
-    report('Paste an X link into the field to continue.');
+    report('Paste an X or Instagram link into the field to continue.');
     (localFile ? convert : post).focus();
     return;
   } finally {
@@ -139,7 +139,9 @@ async function acquireVideo(input, signal) {
     return localFile;
   }
   if (resolved?.input !== input) {
-    report('Finding the video on X...');
+    const source = parsePost(input);
+    if (!source) throw new Error('Enter a complete link to a public X or Instagram post.');
+    report(`Finding the video on ${source.platform}...`);
     const videos = await resolveVideo(input, signal);
     signal.throwIfAborted();
     resolved = { input, videos };
@@ -246,7 +248,7 @@ form.addEventListener('invalid', event => {
     setTrim(true);
   } else if (event.target === post) {
     post.setAttribute('aria-invalid', 'true');
-    report('Enter a complete link to a public X post.', undefined, true);
+    report('Enter a complete link to a public X or Instagram post.', undefined, true);
   }
 }, true);
 form.addEventListener('change', event => {

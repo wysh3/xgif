@@ -1,16 +1,25 @@
 const postHosts = new Set(['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com', 'mobile.twitter.com']);
 const postPath = /^\/(?:[\w]{1,15}|i\/web)\/status\/([1-9]\d{0,19})(?:\/(photo|video)\/([1-9]\d?))?\/?$/;
+const instagramHosts = new Set(['instagram.com', 'www.instagram.com', 'm.instagram.com']);
+const instagramPath = /^\/(?:[\w.]{1,30}\/)?(p|reels?|tv)\/([A-Za-z0-9_-]{1,16})\/?$/;
 
 export function parsePost(value) {
   try {
     const url = new URL(value);
-    if (url.protocol !== 'https:' || !postHosts.has(url.hostname) || url.port || url.username || url.password) {
+    if (url.protocol !== 'https:' || url.port || url.username || url.password) {
       return null;
     }
+    if (instagramHosts.has(url.hostname)) {
+      const match = url.pathname.match(instagramPath);
+      if (!match) return null;
+      const [, kind, id] = match;
+      return { platform: 'Instagram', id, kind: kind === 'reels' ? 'reel' : kind };
+    }
+    if (!postHosts.has(url.hostname)) return null;
     const match = url.pathname.match(postPath);
     if (!match) return null;
     const [, id, attachment, position] = match;
-    return { id, index: attachment === 'video' ? Number(position) : undefined };
+    return { platform: 'X', id, index: attachment === 'video' ? Number(position) : undefined };
   } catch {
     return null;
   }
