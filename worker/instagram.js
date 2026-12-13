@@ -1,3 +1,5 @@
+import { isInstagramMp4 } from '../src/post.js';
+
 const instagram = 'https://www.instagram.com';
 const shortcodeAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const query = 'PolarisLoggedOutDesktopWWWPostRootContentQuery';
@@ -11,17 +13,6 @@ function mediaId(shortcode) {
     id = id * 64n + BigInt(shortcodeAlphabet.indexOf(character));
   }
   return id.toString();
-}
-
-function isInstagramMp4(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && !url.port && !url.username && !url.password &&
-      (url.hostname.endsWith('.cdninstagram.com') || url.hostname.endsWith('.fbcdn.net')) &&
-      url.pathname.endsWith('.mp4');
-  } catch {
-    return false;
-  }
 }
 
 export async function resolveInstagram(post, fetchUpstream, respond) {
@@ -62,7 +53,7 @@ export async function resolveInstagram(post, fetchUpstream, respond) {
     if (result?.code !== post.id) return respond({ error: unavailable }, 404);
     const media = result.if_not_gated_logged_out;
     if (!media && result.gating_ruling?.title === 'Age-restricted content') {
-      return respond({ error: 'Instagram age-restricts this video. Use Open file if you have a copy.' }, 403);
+      return respond({ error: 'Instagram did not return this Reel without sign-in. Paste a direct Instagram MP4 link or use Open file.' }, 403);
     }
     const items = Array.isArray(media?.carousel_media) ? media.carousel_media : [media];
     const videos = items.flatMap((item, offset) => {

@@ -145,5 +145,14 @@ test('explains when Instagram age-restricts a Reel for signed-out viewers', asyn
     } } });
   });
   assert.equal(result.status, 403);
-  assert.match((await result.json()).error, /age-restricts/);
+  assert.match((await result.json()).error, /direct Instagram MP4/);
+});
+
+test('extracts signed Instagram MP4 links without sending them to the resolver', async () => {
+  const url = `https://scontent.cdninstagram.com/video.mp4?signature=${'a'.repeat(600)}&oe=example`;
+  assert.equal(pastedPost(`Copy [the MP4](${url})`), url);
+  assert.equal(pastedPost('https://scontent.cdninstagram.com.example/video.mp4'), undefined);
+  assert.equal(pastedPost('https://scontent.cdninstagram.com/preview.jpg'), undefined);
+  const result = await handleRequest(request(url), env, () => assert.fail('unexpected upstream request'));
+  assert.equal(result.status, 400);
 });

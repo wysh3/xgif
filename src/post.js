@@ -25,8 +25,19 @@ export function parsePost(value) {
   }
 }
 
+export function isInstagramMp4(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.port && !url.username && !url.password &&
+      (url.hostname.endsWith('.cdninstagram.com') || url.hostname.endsWith('.fbcdn.net')) &&
+      url.pathname.endsWith('.mp4');
+  } catch {
+    return false;
+  }
+}
+
 export function pastedPost(text) {
   return text.match(/https:\/\/[^\s<>()\[\]"']+/ig)
     ?.map(link => link.replace(/[.,;!?]+$/, ''))
-    .find(link => parsePost(link));
+    .find(link => parsePost(link) || isInstagramMp4(link));
 }

@@ -1,7 +1,7 @@
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import './style.css';
-import { parsePost, pastedPost } from './post.js';
+import { isInstagramMp4, parsePost, pastedPost } from './post.js';
 import { fetchVideo, resolveVideo, videoLimit } from './source.js';
 import { stickerMaxSeconds } from './sticker.js';
 
@@ -122,7 +122,7 @@ async function pasteLink() {
     if (!value) throw new Error('Clipboard has no supported post link');
     setPastedPost(value);
   } catch {
-    report('Paste an X or Instagram link into the field to continue.');
+    report('Paste an X or Instagram link or a direct Instagram MP4.');
     (localFile ? convert : post).focus();
     return;
   } finally {
@@ -139,10 +139,15 @@ async function acquireVideo(input, signal) {
     return localFile;
   }
   if (resolved?.input !== input) {
-    const source = parsePost(input);
-    if (!source) throw new Error('Enter a complete link to a public X or Instagram post.');
-    report(`Finding the video on ${source.platform}...`);
-    const videos = await resolveVideo(input, signal);
+    let videos;
+    if (isInstagramMp4(input)) {
+      videos = [{ index: 1, url: input }];
+    } else {
+      const source = parsePost(input);
+      if (!source) throw new Error('Enter an X or Instagram post link or a direct Instagram MP4.');
+      report(`Finding the video on ${source.platform}...`);
+      videos = await resolveVideo(input, signal);
+    }
     signal.throwIfAborted();
     resolved = { input, videos };
     clip.replaceChildren(...videos.map(({ index }) => new Option(`Video ${index}`)));
