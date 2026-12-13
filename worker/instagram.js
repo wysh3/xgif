@@ -53,7 +53,10 @@ export async function resolveInstagram(post, fetchUpstream, respond) {
     if (result?.code !== post.id) return respond({ error: unavailable }, 404);
     const media = result.if_not_gated_logged_out;
     if (!media && result.gating_ruling?.title === 'Age-restricted content') {
-      return respond({ error: 'Instagram did not return this Reel without sign-in. Paste a direct Instagram MP4 link or use Open file.' }, 403);
+      return respond({
+        code: 'instagram_restricted',
+        error: 'Instagram did not return this video without sign-in.',
+      }, 403);
     }
     const items = Array.isArray(media?.carousel_media) ? media.carousel_media : [media];
     const videos = items.flatMap((item, offset) => {

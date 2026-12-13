@@ -145,7 +145,7 @@ test('explains when Instagram age-restricts a Reel for signed-out viewers', asyn
     } } });
   });
   assert.equal(result.status, 403);
-  assert.match((await result.json()).error, /direct Instagram MP4/);
+  assert.equal((await result.json()).code, 'instagram_restricted');
 });
 
 test('extracts signed Instagram MP4 links without sending them to the resolver', async () => {

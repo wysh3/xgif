@@ -8,7 +8,9 @@ export async function resolveVideo(post, signal) {
   const response = await fetch(endpoint, { signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]) });
   const data = await response.json().catch(() => null);
   if (!response.ok || !data?.videos?.length) {
-    throw new Error(data?.error || 'Could not find a video in this post.');
+    const error = new Error(data?.error || 'Could not find a video in this post.');
+    error.code = data?.code;
+    throw error;
   }
   return data.videos;
 }

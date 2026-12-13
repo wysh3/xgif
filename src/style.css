@@ -117,6 +117,7 @@ dialog::backdrop { background: #000b; }
 .activity:has(#status:not(:empty), #working:not([hidden])) { margin-top: 10px; }
 #status { margin: 0; text-wrap: pretty; }
 #status[data-error] { padding: 8px 10px; background: #141414; color: #fff; }
+#instagram-fallback p { margin: 6px 0 8px; color: var(--hint); font-size: 12px; text-wrap: pretty; }
 .working { margin-top: 8px; }
 progress { flex: 1; min-width: 0; height: 5px; accent-color: var(--frame); }
 #result { margin-top: 20px; }

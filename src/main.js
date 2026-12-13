@@ -25,6 +25,8 @@ const resultStatus = byId('result-status');
 const status = byId('status');
 const progress = byId('progress');
 const working = byId('working');
+const instagramFallback = byId('instagram-fallback');
+const copyReel = byId('copy-reel');
 const convert = byId('convert');
 const save = byId('save');
 const paste = byId('paste');
@@ -66,6 +68,8 @@ function resetResult() {
   resultStatus.textContent = '';
   preview.removeAttribute('src');
   save.removeAttribute('href');
+  instagramFallback.hidden = true;
+  copyReel.textContent = 'copy Instagram link';
   report('');
 }
 
@@ -194,6 +198,18 @@ options.addEventListener('close', () => optionsButton.setAttribute('aria-expande
 trimButton.addEventListener('click', () => setTrim(trim.hidden));
 chooseVideo.addEventListener('click', () => file.click());
 paste.addEventListener('click', pasteLink);
+copyReel.addEventListener('click', async () => {
+  const input = post.value.trim();
+  try {
+    await navigator.clipboard.writeText(input);
+    if (!instagramFallback.hidden && post.value.trim() === input) copyReel.textContent = 'link copied';
+  } catch {
+    if (instagramFallback.hidden || post.value.trim() !== input) return;
+    post.focus();
+    post.select();
+    report('Copy the selected Instagram link, then open InDown.');
+  }
+});
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || options.open || job || readingClipboard) return;
   if (event.key === '/' && !event.altKey && !event.metaKey && !event.ctrlKey &&
@@ -301,6 +317,9 @@ async function startConversion() {
   } catch (error) {
     if (current.signal.aborted) {
       report('Conversion canceled.');
+    } else if (error?.code === 'instagram_restricted') {
+      report('This video needs a manual lookup.');
+      instagramFallback.hidden = false;
     } else {
       const detail = ['TimeoutError', 'TypeError'].includes(error?.name)
         ? 'The connection timed out or was interrupted. Try again.'
