@@ -134,3 +134,16 @@ test('rejects Instagram profiles and reports unavailable public Reels', async ()
   assert.equal(unavailable.status, 404);
   assert.match((await unavailable.json()).error, /public video/);
 });
+
+test('explains when Instagram age-restricts a Reel for signed-out viewers', async () => {
+  const result = await handleRequest(request('https://www.instagram.com/reel/DeWOGmyONDC/'), env, async upstream => {
+    if (upstream.pathname !== '/api/graphql') return new Response('["LSD",[],{"token":"example"}]');
+    return Response.json({ data: { xig_polaris_media: {
+      code: 'DeWOGmyONDC',
+      if_not_gated_logged_out: null,
+      gating_ruling: { title: 'Age-restricted content' },
+    } } });
+  });
+  assert.equal(result.status, 403);
+  assert.match((await result.json()).error, /age-restricts/);
+});

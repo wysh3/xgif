@@ -59,7 +59,11 @@ export async function resolveInstagram(post, fetchUpstream, respond) {
     if (!response.ok) return respond({ error: retry }, 503);
     const data = await response.json();
     const result = data?.data?.xig_polaris_media;
-    const media = result?.code === post.id && result.if_not_gated_logged_out;
+    if (result?.code !== post.id) return respond({ error: unavailable }, 404);
+    const media = result.if_not_gated_logged_out;
+    if (!media && result.gating_ruling?.title === 'Age-restricted content') {
+      return respond({ error: 'Instagram age-restricts this video. Use Open file if you have a copy.' }, 403);
+    }
     const items = Array.isArray(media?.carousel_media) ? media.carousel_media : [media];
     const videos = items.flatMap((item, offset) => {
       const versions = item?.video_versions;
